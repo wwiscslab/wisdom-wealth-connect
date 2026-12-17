@@ -1,0 +1,60 @@
+{
+  "name": "wisdom-wealth-connect",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Full-stack school management system for ICSE/ISC schools",
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c blue,cyan \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "db:setup": "node scripts/init-clean.js",
+    "db:reset": "node scripts/reset-db.js",
+    "db:local:start": "node scripts/local-db.js start",
+    "db:local:stop": "node scripts/local-db.js stop",
+    "dev:local": "node scripts/dev-local.js",
+    "test": "vitest run",
+    "test:api": "vitest run tests/api.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dayjs": "^1.11.13",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.544.0",
+    "multer": "^2.0.2",
+    "pdfkit": "^0.17.2",
+    "pg": "^8.16.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.9.1",
+    "recharts": "^3.2.1",
+    "zod": "^4.1.11"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/windows-x64": "^19.0.0-beta.20",
+    "@embedded-postgres/linux-x64": "^19.0.0-beta.20",
+    "@embedded-postgres/darwin-x64": "^19.0.0-beta.20",
+    "@embedded-postgres/darwin-arm64": "^19.0.0-beta.20"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.4.21",
+    "concurrently": "^9.2.1",
+    "postcss": "^8.5.6",
+    "supertest": "^7.1.4",
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
