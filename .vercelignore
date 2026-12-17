@@ -1,0 +1,13 @@
+.env
+.env.*
+.github-token.json
+.vercel/
+.toolchain/
+.data/
+node_modules/
+uploads/
+.uploads/
+dist/
+coverage/
+*.log
+tests/
