@@ -21,14 +21,14 @@ router.get('/', requireAuth, requireRole('admin', 'teacher'), asyncHandler(async
   const { page, pageSize, offset, limit } = parsePagination(req.query);
   const search = (req.query.search || '').trim();
   const params = [];
-  const where = ['p.active = TRUE'];
+  const where = [];
   let idx = 1;
   if (search) {
     params.push(likeParam(search));
     where.push(`(u.full_name ILIKE $${idx} OR u.email ILIKE $${idx} OR COALESCE(u.phone,'') ILIKE $${idx})`);
     idx++;
   }
-  const whereSql = `WHERE ${where.join(' AND ')}`;
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const count = await query(`SELECT COUNT(*)::int AS total FROM parents p JOIN users u ON u.id = p.user_id ${whereSql}`, params);
   params.push(limit, offset);
   const { rows } = await query(
@@ -105,11 +105,21 @@ router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req,
 
 router.delete('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const existing = await query('SELECT id, user_id FROM parents WHERE id = $1', [id]);
+  const existing = await query('SELECT id, user_id, active FROM parents WHERE id = $1', [id]);
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'Parent not found.');
+  const parent = existing.rows[0];
+
+  if (parent.active) {
+    await withTransaction(async (client) => {
+      await client.query('UPDATE parents SET active = FALSE WHERE id = $1', [id]);
+      await client.query('UPDATE users SET active = FALSE WHERE id = $1', [parent.user_id]);
+    });
+    return ok(res, { id, active: false, deleted: false }, 'Parent marked inactive. Delete again to remove permanently.');
+  }
+
   await withTransaction(async (client) => {
     await client.query('DELETE FROM parents WHERE id = $1', [id]);
-    await client.query('DELETE FROM users WHERE id = $1', [existing.rows[0].user_id]);
+    await client.query('DELETE FROM users WHERE id = $1', [parent.user_id]);
   });
   return ok(res, { id, deleted: true }, 'Parent deleted permanently.');
 }));
