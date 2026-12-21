@@ -18,7 +18,7 @@ const createSchema = z.object({
   joiningDate: z.string().optional().nullable(),
 });
 
-const patchSchema = createSchema.partial();
+const patchSchema = createSchema.partial().extend({ active: z.boolean().optional() });
 
 router.get('/', requireAuth, requireRole('admin', 'teacher'), asyncHandler(async (req, res) => {
   const { page, pageSize, offset, limit } = parsePagination(req.query);
@@ -118,6 +118,10 @@ router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req,
        WHERE id = $5`,
       [d.employeeNo ?? null, d.qualification ?? null, d.specialization ?? null, d.joiningDate ?? null, id]
     );
+    if (d.active !== undefined) {
+      await client.query('UPDATE teachers SET active = $1 WHERE id = $2', [d.active, id]);
+      await client.query('UPDATE users SET active = $1 WHERE id = $2', [d.active, cur.user_id]);
+    }
     const fields = [];
     const vals = [];
     let i = 1;
