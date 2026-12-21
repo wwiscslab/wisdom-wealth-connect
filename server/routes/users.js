@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
-import { query } from '../db.js';
+import { query, withTransaction } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { asyncHandler, ok, fail, parsePagination, likeParam } from '../utils.js';
 
@@ -23,6 +23,7 @@ router.get('/', requireAuth, requireRole('admin'), asyncHandler(async (req, res)
   const params = [];
   const where = [];
   let idx = 1;
+  if (String(req.query.includeInactive) !== 'true') where.push('active = TRUE');
   if (search) {
     params.push(likeParam(search));
     where.push(`(full_name ILIKE $${idx} OR email ILIKE $${idx})`);
@@ -95,11 +96,23 @@ router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req,
 
 router.delete('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req, res) => {
   const { id } = req.params;
-  if (id === req.user.id) return fail(res, 400, 'VALIDATION_ERROR', 'You cannot deactivate your own account.');
-  const existing = await query('SELECT id FROM users WHERE id = $1', [id]);
+  if (id === req.user.id) return fail(res, 400, 'VALIDATION_ERROR', 'You cannot delete your own account.');
+  const existing = await query(
+    `SELECT u.id, u.role, s.id AS student_id
+     FROM users u
+     LEFT JOIN students s ON s.user_id = u.id
+     WHERE u.id = $1`,
+    [id]
+  );
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'User not found.');
-  await query('UPDATE users SET active = FALSE WHERE id = $1', [id]);
-  return ok(res, { id, active: false }, 'User deactivated.');
+  if (existing.rows[0].role === 'admin') return fail(res, 400, 'VALIDATION_ERROR', 'Admin accounts cannot be deleted.');
+  await withTransaction(async (client) => {
+    if (existing.rows[0].student_id) {
+      await client.query('DELETE FROM students WHERE id = $1', [existing.rows[0].student_id]);
+    }
+    await client.query('DELETE FROM users WHERE id = $1', [id]);
+  });
+  return ok(res, { id, deleted: true }, 'User deleted permanently.');
 }));
 
 export default router;
