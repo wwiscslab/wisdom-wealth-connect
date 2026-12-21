@@ -11,7 +11,6 @@ const TABS = [
   { value: 'teachers', label: 'Teachers' },
   { value: 'parents', label: 'Parents' },
   { value: 'assignments', label: 'Teacher Assignments' },
-  { value: 'parentTeachers', label: 'Parent–Teacher Links' },
   { value: 'classes', label: 'Classes' },
   { value: 'subjects', label: 'Subjects' },
   { value: 'exams', label: 'Exams' },
@@ -35,7 +34,6 @@ export default function AdminPage() {
           {tab === 'teachers' && <TeachersManager toast={toast} />}
           {tab === 'parents' && <ParentsManager toast={toast} />}
           {tab === 'assignments' && <AssignmentsManager toast={toast} />}
-          {tab === 'parentTeachers' && <ParentTeachersManager toast={toast} />}
           {tab === 'classes' && <ClassesManager toast={toast} />}
           {tab === 'subjects' && <SubjectsManager toast={toast} />}
           {tab === 'exams' && <ExamsManager toast={toast} />}
@@ -341,49 +339,6 @@ function AssignmentsManager({ toast }) {
               <Select value={form.academicYearId} onChange={(e) => setForm({ ...form, academicYearId: e.target.value })}>
                 <option value="">Current academic year (auto)</option>
                 {meta.academicYears.map((y) => <option key={y.id} value={y.id}>{y.name}{y.isCurrent ? ' — current' : ''}</option>)}
-              </Select>
-            </FormField>
-          </>
-        )}
-      />
-    </div>
-  );
-}
-
-function ParentTeachersManager({ toast }) {
-  const [meta, setMeta] = useState({ parents: [], teachers: [] });
-  useEffect(() => {
-    api.get('/meta')
-      .then((d) => setMeta({ parents: d?.parents || [], teachers: d?.teachers || [] }))
-      .catch(() => {});
-  }, []);
-
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-slate-500">
-        Link a parent with the teacher responsible for their child. The link appears in the list below and can be removed anytime.
-      </p>
-      <SimpleCrud
-        title="Parent-Teacher Link" endpoint="/parent-teachers" toast={toast}
-        columns={[
-          { header: 'Parent', key: 'parentName' },
-          { header: 'Parent Email', key: 'parentEmail' },
-          { header: 'Teacher', key: 'teacherName' },
-          { header: 'Teacher Email', key: 'teacherEmail' },
-        ]}
-        emptyForm={{ parentId: '', teacherId: '' }}
-        fields={(form, setForm) => (
-          <>
-            <FormField label="Parent" required className="sm:col-span-2">
-              <Select required value={form.parentId} onChange={(e) => setForm({ ...form, parentId: e.target.value })}>
-                <option value="">Select parent</option>
-                {meta.parents.map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.email})</option>)}
-              </Select>
-            </FormField>
-            <FormField label="Teacher" required className="sm:col-span-2">
-              <Select required value={form.teacherId} onChange={(e) => setForm({ ...form, teacherId: e.target.value })}>
-                <option value="">Select teacher</option>
-                {meta.teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
               </Select>
             </FormField>
           </>
