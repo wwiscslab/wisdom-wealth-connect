@@ -10,15 +10,15 @@ const router = Router();
 // HTML forms submit blank optional inputs as empty strings. Treat those as
 // absent so valid partial payloads are not rejected by validation.
 const emptyToNull = (value) => (typeof value === 'string' && value.trim() === '' ? null : value);
-const optionalText = z.preprocess(emptyToNull, z.string().optional().nullable());
-const optionalEmail = z.preprocess(emptyToNull, z.string().email().optional().nullable());
-const optionalUuid = z.preprocess(emptyToNull, z.string().uuid().optional().nullable());
+const optionalText = z.preprocess(emptyToNull, z.string().trim().optional().nullable());
+const optionalEmail = z.preprocess(emptyToNull, z.string().trim().email('Enter a valid email address.').optional().nullable());
+const optionalUuid = z.preprocess(emptyToNull, z.string().uuid('Select a valid value.').optional().nullable());
 
 const studentSchema = z.object({
-  admissionNo: z.string().min(1),
+  admissionNo: z.string().trim().min(1, 'Required.'),
   rollNo: optionalText,
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
+  firstName: z.string().trim().min(1, 'Required.'),
+  lastName: z.string().trim().min(1, 'Required.'),
   email: optionalEmail,
   phone: optionalText,
   dateOfBirth: optionalText,
@@ -28,8 +28,27 @@ const studentSchema = z.object({
   academicYearId: optionalUuid,
   admissionDate: optionalText,
   active: z.boolean().optional(),
-  password: z.preprocess(emptyToNull, z.string().min(6).optional().nullable()), // for creating linked user
+  password: z.preprocess(emptyToNull, z.string().min(6, 'Use at least 6 characters.').optional().nullable()), // for creating linked user
 });
+
+const FIELD_LABELS = {
+  admissionNo: 'Admission No',
+  firstName: 'First name',
+  lastName: 'Last name',
+  email: 'Email',
+  classId: 'Class',
+  academicYearId: 'Academic year',
+  password: 'Password',
+};
+
+// Return the first real field error instead of a vague payload message so the
+// user can see exactly which value needs fixing.
+function validationMessage(parsed) {
+  const flat = parsed.error.flatten();
+  const fieldMessages = Object.entries(flat.fieldErrors || {})
+    .flatMap(([field, messages]) => (messages || []).map((m) => `${FIELD_LABELS[field] || field}: ${m}`));
+  return fieldMessages[0] || flat.formErrors?.[0] || 'Invalid student payload.';
+}
 
 function shapeStudentList(row) {
   return {
@@ -258,7 +277,7 @@ router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
 
 router.post('/', requireAuth, requireRole('admin'), asyncHandler(async (req, res) => {
   const parsed = studentSchema.safeParse(req.body);
-  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid student payload.', parsed.error.flatten());
+  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', validationMessage(parsed), parsed.error.flatten());
   const d = parsed.data;
 
   // If email provided, create a user account for the student
@@ -301,7 +320,7 @@ router.post('/', requireAuth, requireRole('admin'), asyncHandler(async (req, res
 router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req, res) => {
   const { id } = req.params;
   const parsed = studentSchema.partial().safeParse(req.body);
-  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid student payload.', parsed.error.flatten());
+  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', validationMessage(parsed), parsed.error.flatten());
   const d = parsed.data;
 
   const existing = await query('SELECT * FROM students WHERE id = $1', [id]);
