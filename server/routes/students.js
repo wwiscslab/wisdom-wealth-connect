@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { query } from '../db.js';
+import { query, withTransaction } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { asyncHandler, ok, fail, parsePagination, likeParam, toISODate } from '../utils.js';
 import { accessibleStudentClause, requireStudentAccess } from '../access.js';
@@ -83,6 +83,9 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
   params.push(...access.params);
   idx = access.nextIndex;
 
+  // Deactivated/removed students should not clutter the list.
+  if (String(req.query.includeInactive) !== 'true') where.push('s.active = TRUE');
+
   if (search) {
     params.push(likeParam(search));
     where.push(`(s.first_name ILIKE $${idx} OR s.last_name ILIKE $${idx} OR s.admission_no ILIKE $${idx} OR COALESCE(u.email,'') ILIKE $${idx})`);
@@ -93,7 +96,6 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
     where.push(`s.class_id = $${idx++}`);
   }
 
-  // Teachers shouldn't see inactive by default? keep simple: show active only unless admin asks? Contract doesn't specify; show all matching.
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
   const countRes = await query(
@@ -379,11 +381,15 @@ router.delete('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req
   const { id } = req.params;
   const existing = await query('SELECT id, user_id FROM students WHERE id = $1', [id]);
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'Student not found.');
-  await query('UPDATE students SET active = FALSE WHERE id = $1', [id]);
-  if (existing.rows[0].user_id) {
-    await query('UPDATE users SET active = FALSE WHERE id = $1', [existing.rows[0].user_id]);
-  }
-  return ok(res, { id, active: false }, 'Student deactivated.');
+  // Remove permanently. Related records (marks, attendance, homework,
+  // observations, parent links, bus allocations) cascade via the schema.
+  await withTransaction(async (client) => {
+    await client.query('DELETE FROM students WHERE id = $1', [id]);
+    if (existing.rows[0].user_id) {
+      await client.query('DELETE FROM users WHERE id = $1', [existing.rows[0].user_id]);
+    }
+  });
+  return ok(res, { id, deleted: true }, 'Student deleted permanently.');
 }));
 
 const linkParentSchema = z.object({
