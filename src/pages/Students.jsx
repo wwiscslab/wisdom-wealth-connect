@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, Eye, Users, Phone, Mail, MapPin } from 'lucide-react';
+import { Plus, Pencil, Trash2, Eye, RotateCcw, Users, Phone, Mail, MapPin } from 'lucide-react';
 import api from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -185,6 +185,14 @@ export default function StudentsPage() {
     }
   };
 
+  const reactivate = async (row) => {
+    try {
+      await api.patch(`/students/${row.id}`, { active: true });
+      toast.success('Student reactivated.');
+      load();
+    } catch (err) { toast.error(err.message); }
+  };
+
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -252,6 +260,11 @@ export default function StudentsPage() {
               <button onClick={() => openEdit(row)} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="Edit">
                 <Pencil className="h-4 w-4" />
               </button>
+              {row.active === false && (
+                <button onClick={() => reactivate(row)} className="rounded-lg p-2 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700" title="Reactivate">
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+              )}
               <button onClick={() => setDeleteTarget(row)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700" title="Delete">
                 <Trash2 className="h-4 w-4" />
               </button>
