@@ -13,7 +13,7 @@ const optionalUuid = z.preprocess(emptyToNull, z.string().uuid().optional().null
 // Classes
 const classSchema = z.object({
   name: z.string().min(1),
-  gradeLevel: z.number().int().min(1).max(12),
+  gradeLevel: z.coerce.number().int().min(1).max(12),
   section: z.string().min(1),
   academicYearId: optionalUuid,
   classTeacherId: optionalUuid,
