@@ -98,10 +98,24 @@ export default function ObservationsPage() {
 
   const save = async (e) => {
     e.preventDefault();
+    if (!form.studentId) {
+      toast.error('Select a student before saving the observation.');
+      return;
+    }
     setSaving(true);
     try {
-      const payload = { ...form, rating: Number(form.rating) };
-      if (!payload.subjectId) payload.subjectId = null;
+      const payload = {
+        ...form,
+        subjectId: form.subjectId || null,
+        rating: form.rating === '' ? null : Number(form.rating),
+        academicPerformance: form.academicPerformance.trim() || null,
+        behaviour: form.behaviour.trim() || null,
+        discipline: form.discipline.trim() || null,
+        participation: form.participation.trim() || null,
+        strengths: form.strengths.trim() || null,
+        improvementAreas: form.improvementAreas.trim() || null,
+        notes: form.notes.trim() || null,
+      };
       if (formMode === 'create') {
         await api.post('/observations', payload);
         toast.success('Observation recorded.');
