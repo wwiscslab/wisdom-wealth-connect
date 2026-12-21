@@ -23,7 +23,6 @@ router.get('/', requireAuth, requireRole('admin'), asyncHandler(async (req, res)
   const params = [];
   const where = [];
   let idx = 1;
-  if (String(req.query.includeInactive) !== 'true') where.push('active = TRUE');
   if (search) {
     params.push(likeParam(search));
     where.push(`(full_name ILIKE $${idx} OR email ILIKE $${idx})`);
@@ -98,18 +97,28 @@ router.delete('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req
   const { id } = req.params;
   if (id === req.user.id) return fail(res, 400, 'VALIDATION_ERROR', 'You cannot delete your own account.');
   const existing = await query(
-    `SELECT u.id, u.role, s.id AS student_id
+    `SELECT u.id, u.role, u.active, s.id AS student_id
      FROM users u
      LEFT JOIN students s ON s.user_id = u.id
      WHERE u.id = $1`,
     [id]
   );
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'User not found.');
-  if (existing.rows[0].role === 'admin') return fail(res, 400, 'VALIDATION_ERROR', 'Admin accounts cannot be deleted.');
+  const user = existing.rows[0];
+  if (user.role === 'admin') return fail(res, 400, 'VALIDATION_ERROR', 'Admin accounts cannot be deleted.');
+
+  if (user.active) {
+    await withTransaction(async (client) => {
+      await client.query('UPDATE users SET active = FALSE WHERE id = $1', [id]);
+      if (user.student_id) await client.query('UPDATE students SET active = FALSE WHERE id = $1', [user.student_id]);
+      await client.query('UPDATE teachers SET active = FALSE WHERE user_id = $1', [id]);
+      await client.query('UPDATE parents SET active = FALSE WHERE user_id = $1', [id]);
+    });
+    return ok(res, { id, active: false, deleted: false }, 'User marked inactive. Delete again to remove permanently.');
+  }
+
   await withTransaction(async (client) => {
-    if (existing.rows[0].student_id) {
-      await client.query('DELETE FROM students WHERE id = $1', [existing.rows[0].student_id]);
-    }
+    if (user.student_id) await client.query('DELETE FROM students WHERE id = $1', [user.student_id]);
     await client.query('DELETE FROM users WHERE id = $1', [id]);
   });
   return ok(res, { id, deleted: true }, 'User deleted permanently.');
