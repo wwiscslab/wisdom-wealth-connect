@@ -24,14 +24,14 @@ router.get('/', requireAuth, requireRole('admin', 'teacher'), asyncHandler(async
   const { page, pageSize, offset, limit } = parsePagination(req.query);
   const search = (req.query.search || '').trim();
   const params = [];
-  const where = ['t.active = TRUE'];
+  const where = [];
   let idx = 1;
   if (search) {
     params.push(likeParam(search));
     where.push(`(u.full_name ILIKE $${idx} OR u.email ILIKE $${idx} OR t.employee_no ILIKE $${idx})`);
     idx++;
   }
-  const whereSql = `WHERE ${where.join(' AND ')}`;
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const count = await query(
     `SELECT COUNT(*)::int AS total FROM teachers t JOIN users u ON u.id = t.user_id ${whereSql}`,
     params
@@ -147,11 +147,21 @@ router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req,
 
 router.delete('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const existing = await query('SELECT id, user_id FROM teachers WHERE id = $1', [id]);
+  const existing = await query('SELECT id, user_id, active FROM teachers WHERE id = $1', [id]);
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'Teacher not found.');
+  const teacher = existing.rows[0];
+
+  if (teacher.active) {
+    await withTransaction(async (client) => {
+      await client.query('UPDATE teachers SET active = FALSE WHERE id = $1', [id]);
+      await client.query('UPDATE users SET active = FALSE WHERE id = $1', [teacher.user_id]);
+    });
+    return ok(res, { id, active: false, deleted: false }, 'Teacher marked inactive. Delete again to remove permanently.');
+  }
+
   await withTransaction(async (client) => {
     await client.query('DELETE FROM teachers WHERE id = $1', [id]);
-    await client.query('DELETE FROM users WHERE id = $1', [existing.rows[0].user_id]);
+    await client.query('DELETE FROM users WHERE id = $1', [teacher.user_id]);
   });
   return ok(res, { id, deleted: true }, 'Teacher deleted permanently.');
 }));
