@@ -83,8 +83,6 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
   params.push(...access.params);
   idx = access.nextIndex;
 
-  // Deactivated/removed students should not clutter the list.
-  if (String(req.query.includeInactive) !== 'true') where.push('s.active = TRUE');
 
   if (search) {
     params.push(likeParam(search));
@@ -379,15 +377,22 @@ router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req,
 
 router.delete('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const existing = await query('SELECT id, user_id FROM students WHERE id = $1', [id]);
+  const existing = await query('SELECT id, user_id, active FROM students WHERE id = $1', [id]);
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'Student not found.');
-  // Remove permanently. Related records (marks, attendance, homework,
-  // observations, parent links, bus allocations) cascade via the schema.
+  const student = existing.rows[0];
+
+  // First delete marks the student inactive; deleting again removes it for good.
+  if (student.active) {
+    await withTransaction(async (client) => {
+      await client.query('UPDATE students SET active = FALSE WHERE id = $1', [id]);
+      if (student.user_id) await client.query('UPDATE users SET active = FALSE WHERE id = $1', [student.user_id]);
+    });
+    return ok(res, { id, active: false, deleted: false }, 'Student marked inactive. Delete again to remove permanently.');
+  }
+
   await withTransaction(async (client) => {
     await client.query('DELETE FROM students WHERE id = $1', [id]);
-    if (existing.rows[0].user_id) {
-      await client.query('DELETE FROM users WHERE id = $1', [existing.rows[0].user_id]);
-    }
+    if (student.user_id) await client.query('DELETE FROM users WHERE id = $1', [student.user_id]);
   });
   return ok(res, { id, deleted: true }, 'Student deleted permanently.');
 }));
