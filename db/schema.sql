@@ -159,6 +159,14 @@ CREATE TABLE IF NOT EXISTS teacher_assignments (
   CONSTRAINT teacher_assignment_unique UNIQUE (teacher_id, class_id, subject_id, academic_year_id)
 );
 
+CREATE TABLE IF NOT EXISTS parent_teacher_links (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  parent_id UUID NOT NULL REFERENCES parents(id) ON DELETE CASCADE,
+  teacher_id UUID NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT parent_teacher_link_unique UNIQUE (parent_id, teacher_id)
+);
+
 CREATE TABLE IF NOT EXISTS exams (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
