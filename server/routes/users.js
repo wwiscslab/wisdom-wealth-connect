@@ -86,6 +86,11 @@ router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req,
      RETURNING id, email, full_name, role, phone, active, must_change_password, created_at`,
     vals
   );
+  if (d.active !== undefined) {
+    await query('UPDATE students SET active = $1 WHERE user_id = $2', [d.active, id]);
+    await query('UPDATE teachers SET active = $1 WHERE user_id = $2', [d.active, id]);
+    await query('UPDATE parents SET active = $1 WHERE user_id = $2', [d.active, id]);
+  }
   const r = rows[0];
   return ok(res, {
     id: r.id, email: r.email, fullName: r.full_name, role: r.role, phone: r.phone,
