@@ -130,7 +130,11 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         title={`Good ${getGreeting()}, ${user?.fullName?.split(' ')[0] || 'there'}`}
-        description="Here's an overview of what's happening across your school."
+        description={isParent
+          ? "Here's an overview for your child."
+          : isStudent
+            ? "Here's your personal overview."
+            : "Here's an overview of what's happening across your school."}
       />
 
       {loading ? (
@@ -210,8 +214,16 @@ export default function DashboardPage() {
             {/* Class performance */}
             <Card className="xl:col-span-2">
               <CardHeader>
-                <h2 className="text-base font-semibold text-slate-900">Class Performance</h2>
-                <p className="mt-0.5 text-sm text-slate-500">Average performance across classes</p>
+                <h2 className="text-base font-semibold text-slate-900">
+                  {isParent ? 'Child Performance' : isStudent ? 'Your Performance' : 'Class Performance'}
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  {isParent
+                    ? 'Average scores for your child'
+                    : isStudent
+                      ? 'Your average scores'
+                      : 'Average performance across classes'}
+                </p>
               </CardHeader>
               <CardBody className="h-72">
                 {classPerf.length === 0 ? (
