@@ -6,7 +6,7 @@ import { asyncHandler, ok } from '../utils.js';
 const router = Router();
 
 router.get('/', requireAuth, asyncHandler(async (req, res) => {
-  const [classes, subjects, exams, academicYears, teachers, buses] = await Promise.all([
+  const [classes, subjects, exams, academicYears, teachers, buses, parents] = await Promise.all([
     query(
       `SELECT c.id, c.name, c.grade_level, c.section, c.academic_year_id
        FROM classes c
@@ -28,6 +28,13 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
        ORDER BY u.full_name`
     ),
     query(`SELECT id, bus_no, route_name FROM buses WHERE active = TRUE ORDER BY bus_no`),
+    query(
+      `SELECT p.id, p.user_id, u.full_name, u.email
+       FROM parents p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.active = TRUE AND u.active = TRUE
+       ORDER BY u.full_name`
+    ),
   ]);
 
   let classRows = classes.rows;
@@ -91,6 +98,12 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
     teachers: teachers.rows.map((r) => ({
       id: r.id,
       fullName: r.full_name,
+      userId: r.user_id,
+    })),
+    parents: parents.rows.map((r) => ({
+      id: r.id,
+      fullName: r.full_name,
+      email: r.email,
       userId: r.user_id,
     })),
     buses: buses.rows.map((r) => ({
