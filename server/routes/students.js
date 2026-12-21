@@ -15,10 +15,10 @@ const optionalEmail = z.preprocess(emptyToNull, z.string().trim().email('Enter a
 const optionalUuid = z.preprocess(emptyToNull, z.string().uuid('Select a valid value.').optional().nullable());
 
 const studentSchema = z.object({
-  admissionNo: z.string().trim().min(1, 'Required.'),
+  admissionNo: z.string({ required_error: 'Required.', invalid_type_error: 'Required.' }).trim().min(1, 'Required.'),
   rollNo: optionalText,
-  firstName: z.string().trim().min(1, 'Required.'),
-  lastName: z.string().trim().min(1, 'Required.'),
+  firstName: z.string({ required_error: 'Required.', invalid_type_error: 'Required.' }).trim().min(1, 'Required.'),
+  lastName: z.string({ required_error: 'Required.', invalid_type_error: 'Required.' }).trim().min(1, 'Required.'),
   email: optionalEmail,
   phone: optionalText,
   dateOfBirth: optionalText,
