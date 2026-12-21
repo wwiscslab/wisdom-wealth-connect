@@ -90,6 +90,20 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
     );
     pending = sub.rows[0].pending;
     submitted = sub.rows[0].submitted;
+  } else if (role === 'parent') {
+    // Count each linked child's own submissions only — never aggregate the whole class.
+    const ids = studentScopeParams[0];
+    const sub = await query(
+      `SELECT
+         COUNT(*) FILTER (WHERE hs.status = 'pending' OR hs.id IS NULL)::int AS pending,
+         COUNT(*) FILTER (WHERE hs.status IN ('submitted','late','graded'))::int AS submitted
+       FROM homework h
+       JOIN students s ON s.class_id = h.class_id AND s.id = ANY($1::uuid[])
+       LEFT JOIN homework_submissions hs ON hs.homework_id = h.id AND hs.student_id = s.id`,
+      [ids]
+    );
+    pending = sub.rows[0]?.pending || 0;
+    submitted = sub.rows[0]?.submitted || 0;
   } else {
     const sub = await query(
       `SELECT
@@ -221,7 +235,11 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
   const alerts = lowPerf.rows.map((r, i) => ({
     id: `alert-low-${i}-${r.subject}`,
     type: 'warning',
-    message: `${r.count} student${r.count === 1 ? '' : 's'} below 40% in ${r.subject}`,
+    message: role === 'student'
+      ? `You are below 40% in ${r.subject}.`
+      : role === 'parent'
+        ? `${r.count === 1 ? 'Your child is' : `${r.count} of your children are`} below 40% in ${r.subject}.`
+        : `${r.count} student${r.count === 1 ? '' : 's'} below 40% in ${r.subject}`,
   }));
 
   return ok(res, {
