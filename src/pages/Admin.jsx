@@ -123,7 +123,7 @@ function UsersManager({ toast }) {
 
   const doDelete = async () => {
     if (!del) return; setDeleting(true);
-    try { await api.delete(`/users/${del.id}`); toast.success('User deactivated.'); setDel(null); r.reload(); }
+    try { await api.delete(`/users/${del.id}`); toast.success('User deleted permanently.'); setDel(null); r.reload(); }
     catch (err) { toast.error(err.message); } finally { setDeleting(false); }
   };
 
@@ -173,7 +173,7 @@ function UsersManager({ toast }) {
           <button type="submit" className="hidden" />
         </form>
       </Modal>
-      <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={doDelete} title="Deactivate user" message={`Deactivate ${del?.fullName || 'this user'}?`} confirmLabel="Deactivate" loading={deleting} />
+      <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={doDelete} title="Delete user" message={`Permanently delete ${del?.fullName || 'this user'}? This cannot be undone.`} confirmLabel="Delete permanently" loading={deleting} />
     </div>
   );
 }
