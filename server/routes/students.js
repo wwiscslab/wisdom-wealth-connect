@@ -336,6 +336,11 @@ router.patch('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req,
     );
   }
 
+  // Reactivating/deactivating a student must also restore/remove their login.
+  if (cur.user_id && d.active !== undefined) {
+    await query('UPDATE users SET active = $1 WHERE id = $2', [d.active, cur.user_id]);
+  }
+
   const { rows } = await query(
     `UPDATE students SET
        admission_no = COALESCE($1, admission_no),
