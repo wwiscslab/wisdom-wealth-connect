@@ -190,7 +190,7 @@ export default function StudentsPage() {
     setDeleting(true);
     try {
       await api.delete(`/students/${deleteTarget.id}`);
-      toast.success('Student removed.');
+      toast.success('Student deleted permanently.');
       setDeleteTarget(null);
       load();
     } catch (err) {
@@ -560,9 +560,9 @@ export default function StudentsPage() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
-        title="Remove student"
-        message={`Are you sure you want to remove ${deleteTarget?.fullName || 'this student'}?`}
-        confirmLabel="Remove"
+        title="Delete student"
+        message={`Permanently delete ${deleteTarget?.fullName || 'this student'}? Their records and login will be removed and cannot be restored.`}
+        confirmLabel="Delete permanently"
         loading={deleting}
       />
     </div>
