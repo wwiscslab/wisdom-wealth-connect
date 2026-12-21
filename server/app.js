@@ -26,7 +26,6 @@ import analyticsRoutes from './routes/analytics.js';
 import reportsRoutes from './routes/reports.js';
 import configRoutes from './routes/config.js';
 import assignmentRoutes from './routes/assignments.js';
-import parentTeacherRoutes from './routes/parentTeacher.js';
 
 export function createApp() {
   const app = express();
@@ -85,7 +84,6 @@ export function createApp() {
   app.use('/api/teachers', teachersRoutes);
   app.use('/api/parents', parentsRoutes);
   app.use('/api/assignments', assignmentRoutes);
-  app.use('/api/parent-teachers', parentTeacherRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/homework', homeworkRoutes);
   app.use('/api/observations', observationsRoutes);
