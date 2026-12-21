@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Save } from 'lucide-react';
+import { Plus, Pencil, Trash2, RotateCcw, Save } from 'lucide-react';
 import api from '../lib/api.js';
 import { useToast } from '../components/Toast.jsx';
 import { PageHeader, Card, CardBody, CardHeader, Tabs, Button, Modal, FormField, Input, Select, ConfirmDialog, LoadingState, ErrorState, EmptyState, Badge } from '../components/ui.jsx';
@@ -111,6 +111,11 @@ function UsersManager({ toast }) {
   const openCreate = () => { setMode('create'); setEditing(null); setForm({ fullName: '', email: '', password: '', role: 'teacher', phone: '' }); setModal(true); };
   const openEdit = (row) => { setMode('edit'); setEditing(row); setForm({ fullName: row.fullName || '', email: row.email || '', password: '', role: row.role || 'teacher', phone: row.phone || '' }); setModal(true); };
 
+  const reactivate = async (row) => {
+    try { await api.patch(`/users/${row.id}`, { active: true }); toast.success('User reactivated.'); r.reload(); }
+    catch (err) { toast.error(err.message); }
+  };
+
   const save = async (e) => {
     e.preventDefault(); setSaving(true);
     try {
@@ -157,6 +162,9 @@ function UsersManager({ toast }) {
           { header: 'Actions', render: (row) => (
             <div className="flex gap-1">
               <button onClick={() => openEdit(row)} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700"><Pencil className="h-4 w-4" /></button>
+              {row.active === false && (
+                <button onClick={() => reactivate(row)} className="rounded-lg p-2 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700" title="Reactivate"><RotateCcw className="h-4 w-4" /></button>
+              )}
               <button onClick={() => setDel(row)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button>
             </div>
           )},
@@ -484,6 +492,11 @@ function SimpleCrud({ title, endpoint, columns, emptyForm, fields, toast, toPayl
   const openCreate = () => { setMode('create'); setEditing(null); setForm(emptyForm); setModal(true); };
   const openEdit = (row) => { setMode('edit'); setEditing(row); setForm(mapRowToForm ? mapRowToForm(row) : { ...emptyForm, ...row }); setModal(true); };
 
+  const reactivate = async (row) => {
+    try { await api.patch(`${endpoint}/${row.id}`, { active: true }); toast.success(`${title} reactivated.`); load(); }
+    catch (err) { toast.error(err.message); }
+  };
+
   const save = async (e) => {
     e.preventDefault(); setSaving(true);
     try {
@@ -518,6 +531,9 @@ function SimpleCrud({ title, endpoint, columns, emptyForm, fields, toast, toPayl
           { header: 'Actions', render: (row) => (
             <div className="flex gap-1">
               <button onClick={() => openEdit(row)} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700"><Pencil className="h-4 w-4" /></button>
+              {row.active === false && (
+                <button onClick={() => reactivate(row)} className="rounded-lg p-2 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700" title="Reactivate"><RotateCcw className="h-4 w-4" /></button>
+              )}
               <button onClick={() => setDel(row)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button>
             </div>
           )},
