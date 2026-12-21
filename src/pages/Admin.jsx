@@ -123,7 +123,12 @@ function UsersManager({ toast }) {
 
   const doDelete = async () => {
     if (!del) return; setDeleting(true);
-    try { await api.delete(`/users/${del.id}`); toast.success('User deleted permanently.'); setDel(null); r.reload(); }
+    try {
+      const result = await api.delete(`/users/${del.id}`);
+      if (result?.deleted) toast.success('User deleted permanently.');
+      else toast.success('User marked inactive. Delete again to remove permanently.');
+      setDel(null); r.reload();
+    }
     catch (err) { toast.error(err.message); } finally { setDeleting(false); }
   };
 
@@ -173,7 +178,15 @@ function UsersManager({ toast }) {
           <button type="submit" className="hidden" />
         </form>
       </Modal>
-      <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={doDelete} title="Delete user" message={`Permanently delete ${del?.fullName || 'this user'}? This cannot be undone.`} confirmLabel="Delete permanently" loading={deleting} />
+      <ConfirmDialog
+        open={!!del} onClose={() => setDel(null)} onConfirm={doDelete}
+        title={del?.active === false ? 'Delete user permanently' : 'Mark user inactive'}
+        message={del?.active === false
+          ? `Permanently delete ${del?.fullName || 'this user'}? This cannot be undone.`
+          : `Mark ${del?.fullName || 'this user'} as inactive? Delete again to remove permanently.`}
+        confirmLabel={del?.active === false ? 'Delete permanently' : 'Mark inactive'}
+        loading={deleting}
+      />
     </div>
   );
 }
@@ -187,6 +200,7 @@ function TeachersManager({ toast }) {
         { header: 'Email', key: 'email' },
         { header: 'Employee No', key: 'employeeNo' },
         { header: 'Qualification', key: 'qualification' },
+        { header: 'Status', render: (r) => <Badge tone={r.active === false ? 'slate' : 'green'}>{r.active === false ? 'Inactive' : 'Active'}</Badge> },
       ]}
       emptyForm={{ fullName: '', email: '', password: '', phone: '', employeeNo: '', qualification: '', specialization: '', joiningDate: '' }}
       toPayload={(f) => {
@@ -230,6 +244,7 @@ function ParentsManager({ toast }) {
         { header: 'Email', key: 'email' },
         { header: 'Phone', key: 'phone' },
         { header: 'Occupation', key: 'occupation' },
+        { header: 'Status', render: (r) => <Badge tone={r.active === false ? 'slate' : 'green'}>{r.active === false ? 'Inactive' : 'Active'}</Badge> },
       ]}
       emptyForm={{ fullName: '', email: '', password: '', phone: '', occupation: '', address: '' }}
       toPayload={(f) => {
@@ -481,7 +496,13 @@ function SimpleCrud({ title, endpoint, columns, emptyForm, fields, toast, toPayl
 
   const doDelete = async () => {
     if (!del) return; setDeleting(true);
-    try { await api.delete(`${endpoint}/${del.id}`); toast.success(`${title} deleted.`); setDel(null); load(); }
+    try {
+      const result = await api.delete(`${endpoint}/${del.id}`);
+      if (del.active === true) toast.success(`${title} marked inactive. Delete again to remove permanently.`);
+      else if (result?.deleted) toast.success(`${title} deleted permanently.`);
+      else toast.success(`${title} deleted.`);
+      setDel(null); load();
+    }
     catch (err) { toast.error(err.message); } finally { setDeleting(false); }
   };
 
@@ -509,7 +530,17 @@ function SimpleCrud({ title, endpoint, columns, emptyForm, fields, toast, toPayl
           <button type="submit" className="hidden" />
         </form>
       </Modal>
-      <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={doDelete} title={`Delete ${title.toLowerCase()}`} message={`Delete this ${title.toLowerCase()}?`} confirmLabel="Delete" loading={deleting} />
+      <ConfirmDialog
+        open={!!del} onClose={() => setDel(null)} onConfirm={doDelete}
+        title={del?.active === false ? `Delete ${title.toLowerCase()} permanently` : del?.active === true ? `Mark ${title.toLowerCase()} inactive` : `Delete ${title.toLowerCase()}`}
+        message={del?.active === false
+          ? `Permanently delete this ${title.toLowerCase()}? This cannot be undone.`
+          : del?.active === true
+            ? `Mark this ${title.toLowerCase()} as inactive? Delete again to remove it permanently.`
+            : `Delete this ${title.toLowerCase()}?`}
+        confirmLabel={del?.active === false ? 'Delete permanently' : del?.active === true ? 'Mark inactive' : 'Delete'}
+        loading={deleting}
+      />
     </div>
   );
 }
