@@ -6,11 +6,12 @@ import { asyncHandler, ok, fail } from '../utils.js';
 
 const router = Router();
 
+const emptyToNull = (value) => (typeof value === 'string' && value.trim() === '' ? null : value);
 const createSchema = z.object({
   teacherId: z.string().uuid(),
   classId: z.string().uuid(),
   subjectId: z.string().uuid(),
-  academicYearId: z.string().uuid(),
+  academicYearId: z.preprocess(emptyToNull, z.string().uuid().optional().nullable()),
 });
 
 const selectSql = `
@@ -49,17 +50,24 @@ router.post('/', requireAuth, requireRole('admin'), asyncHandler(async (req, res
   if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid assignment payload.', parsed.error.flatten());
   const d = parsed.data;
 
+  let academicYearId = d.academicYearId || null;
+  if (!academicYearId) {
+    const { rows: years } = await query('SELECT id FROM academic_years WHERE is_current = TRUE ORDER BY start_date DESC LIMIT 1');
+    academicYearId = years[0]?.id || null;
+  }
+  if (!academicYearId) return fail(res, 400, 'VALIDATION_ERROR', 'Create an academic year first.');
+
   const duplicate = await query(
     `SELECT id FROM teacher_assignments
      WHERE teacher_id = $1 AND class_id = $2 AND subject_id = $3 AND academic_year_id = $4`,
-    [d.teacherId, d.classId, d.subjectId, d.academicYearId]
+    [d.teacherId, d.classId, d.subjectId, academicYearId]
   );
   if (duplicate.rowCount > 0) return fail(res, 409, 'CONFLICT', 'This teacher is already assigned to this class and subject for the academic year.');
 
   const { rows } = await query(
     `INSERT INTO teacher_assignments (teacher_id, class_id, subject_id, academic_year_id)
      VALUES ($1,$2,$3,$4) RETURNING id`,
-    [d.teacherId, d.classId, d.subjectId, d.academicYearId]
+    [d.teacherId, d.classId, d.subjectId, academicYearId]
   );
   const full = await query(`${selectSql} WHERE ta.id = $1`, [rows[0].id]);
   return ok(res, shape(full.rows[0]), 'Assignment created.', 201);
