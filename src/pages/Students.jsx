@@ -145,6 +145,17 @@ export default function StudentsPage() {
 
   const save = async (e) => {
     e.preventDefault();
+    // The API requires these three fields. Validate here so the user sees a
+    // clear message instead of a generic "Invalid student payload" error.
+    if (!form.admissionNo.trim()) { toast.error('Admission No is required.'); return; }
+    if (!form.firstName.trim()) { toast.error('First name is required.'); return; }
+    if (!form.lastName.trim()) { toast.error('Last name is required.'); return; }
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      toast.error('Enter a valid email address.'); return;
+    }
+    if (form.password && form.password.trim().length < 6) {
+      toast.error('Password must be at least 6 characters.'); return;
+    }
     setSaving(true);
     try {
       // Optional fields arrive as empty strings from the form; the API expects
@@ -310,8 +321,8 @@ export default function StudentsPage() {
         }
       >
         <form id="student-form" onSubmit={save} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Admission No">
-            <Input value={form.admissionNo} onChange={(e) => setForm({ ...form, admissionNo: e.target.value })} placeholder="e.g. ICSE-2026-001" />
+          <FormField label="Admission No" required>
+            <Input required value={form.admissionNo} onChange={(e) => setForm({ ...form, admissionNo: e.target.value })} placeholder="e.g. ICSE-2026-001" />
           </FormField>
           <FormField label="Class">
             <Select value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value })}>
@@ -322,8 +333,8 @@ export default function StudentsPage() {
           <FormField label="First name" required>
             <Input required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
           </FormField>
-          <FormField label="Last name">
-            <Input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
+          <FormField label="Last name" required>
+            <Input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
           </FormField>
           <FormField label="Email">
             <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
