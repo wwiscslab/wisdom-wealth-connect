@@ -7,19 +7,34 @@ import { requireStudentAccess, accessibleStudentClause, getLinkedChildrenIds } f
 
 const router = Router();
 
+const emptyToNull = (v) => (v === '' || v === undefined ? null : v);
+const optionalUuid = z.preprocess(emptyToNull, z.string().uuid().nullable().optional());
+const optionalText = z.preprocess(emptyToNull, z.string().trim().nullable().optional());
+const optionalRating = z.preprocess(
+  (v) => (v === '' || v === undefined || v === null ? null : v),
+  z.coerce.number().int().min(1).max(5).nullable().optional()
+);
+
 const schema = z.object({
-  studentId: z.string().uuid(),
-  subjectId: z.string().uuid().optional().nullable(),
-  observationDate: z.string().min(1),
-  academicPerformance: z.string().optional().nullable(),
-  behaviour: z.string().optional().nullable(),
-  discipline: z.string().optional().nullable(),
-  participation: z.string().optional().nullable(),
-  strengths: z.string().optional().nullable(),
-  improvementAreas: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
-  rating: z.number().int().min(1).max(5).optional().nullable(),
+  studentId: z.string().uuid('A valid student is required.'),
+  subjectId: optionalUuid,
+  observationDate: z.string().min(1, 'Observation date is required.'),
+  academicPerformance: optionalText,
+  behaviour: optionalText,
+  discipline: optionalText,
+  participation: optionalText,
+  strengths: optionalText,
+  improvementAreas: optionalText,
+  notes: optionalText,
+  rating: optionalRating,
 });
+
+function validationMessage(parsed) {
+  const flat = parsed.error.flatten();
+  const fieldMessages = Object.entries(flat.fieldErrors || {})
+    .flatMap(([field, messages]) => (messages || []).map((m) => `${field}: ${m}`));
+  return fieldMessages[0] || flat.formErrors?.[0] || 'Invalid observation payload.';
+}
 
 function shape(r) {
   return {
@@ -82,8 +97,8 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
   if (studentId) { params.push(studentId); where.push(`o.student_id = $${idx++}`); }
   if (teacherId) { params.push(teacherId); where.push(`o.teacher_id = $${idx++}`); }
   if (subjectId) { params.push(subjectId); where.push(`o.subject_id = $${idx++}`); }
-  if (from) { params.push(from); where.push(`o.observation_date >= $${idx++}`); }
-  if (to) { params.push(to); where.push(`o.observation_date <= $${idx++}`); }
+  if (from) { params.push(from); where.push(`o.observation_date >= $${idx++}::date`); }
+  if (to) { params.push(to); where.push(`o.observation_date <= $${idx++}::date`); }
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const count = await query(`SELECT COUNT(*)::int AS total FROM observations o JOIN students s ON s.id = o.student_id ${whereSql}`, params);
@@ -118,7 +133,7 @@ router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
 
 router.post('/', requireAuth, requireRole('admin', 'teacher'), asyncHandler(async (req, res) => {
   const parsed = schema.safeParse(req.body);
-  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid observation payload.', parsed.error.flatten());
+  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', validationMessage(parsed), parsed.error.flatten());
   const d = parsed.data;
   if (!(await requireStudentAccess(req, res, d.studentId))) return;
   // teacher must be able to access that student (handled above). Also set teacher_id.
@@ -137,7 +152,7 @@ router.post('/', requireAuth, requireRole('admin', 'teacher'), asyncHandler(asyn
 router.patch('/:id', requireAuth, requireRole('admin', 'teacher'), asyncHandler(async (req, res) => {
   const { id } = req.params;
   const parsed = schema.partial().safeParse(req.body);
-  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid observation payload.', parsed.error.flatten());
+  if (!parsed.success) return fail(res, 400, 'VALIDATION_ERROR', validationMessage(parsed), parsed.error.flatten());
   const existing = await query('SELECT * FROM observations WHERE id = $1', [id]);
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'Observation not found.');
   const cur = existing.rows[0];
