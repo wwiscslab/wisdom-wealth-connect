@@ -189,8 +189,9 @@ export default function StudentsPage() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      await api.delete(`/students/${deleteTarget.id}`);
-      toast.success('Student deleted permanently.');
+      const result = await api.delete(`/students/${deleteTarget.id}`);
+      if (result?.deleted) toast.success('Student deleted permanently.');
+      else toast.success('Student marked inactive. Delete again to remove permanently.');
       setDeleteTarget(null);
       load();
     } catch (err) {
@@ -560,9 +561,11 @@ export default function StudentsPage() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
-        title="Delete student"
-        message={`Permanently delete ${deleteTarget?.fullName || 'this student'}? Their records and login will be removed and cannot be restored.`}
-        confirmLabel="Delete permanently"
+        title={deleteTarget?.active === false ? 'Delete student permanently' : 'Mark student inactive'}
+        message={deleteTarget?.active === false
+          ? `Permanently delete ${deleteTarget?.fullName || 'this student'}? Their records and login will be removed and cannot be restored.`
+          : `Mark ${deleteTarget?.fullName || 'this student'} as inactive? Delete again to remove them permanently.`}
+        confirmLabel={deleteTarget?.active === false ? 'Delete permanently' : 'Mark inactive'}
         loading={deleting}
       />
     </div>
