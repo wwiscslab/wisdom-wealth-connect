@@ -150,10 +150,10 @@ router.delete('/:id', requireAuth, requireRole('admin'), asyncHandler(async (req
   const existing = await query('SELECT id, user_id FROM teachers WHERE id = $1', [id]);
   if (existing.rowCount === 0) return fail(res, 404, 'NOT_FOUND', 'Teacher not found.');
   await withTransaction(async (client) => {
-    await client.query('UPDATE teachers SET active = FALSE WHERE id = $1', [id]);
-    await client.query('UPDATE users SET active = FALSE WHERE id = $1', [existing.rows[0].user_id]);
+    await client.query('DELETE FROM teachers WHERE id = $1', [id]);
+    await client.query('DELETE FROM users WHERE id = $1', [existing.rows[0].user_id]);
   });
-  return ok(res, { id, active: false }, 'Teacher deactivated.');
+  return ok(res, { id, deleted: true }, 'Teacher deleted permanently.');
 }));
 
 export default router;
